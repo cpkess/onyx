@@ -15,6 +15,7 @@ import { dailyRelPath } from "../lib/daily";
 import { categoryById, newCategoryNoteBody } from "../lib/categories";
 import { invalidatePages } from "../dataview/pages";
 import { trackEvent } from "../features/night/track";
+import { toastError } from "./toasts";
 import {
   type Pane,
   type Workspace,
@@ -255,7 +256,7 @@ export const useStore = create<AppStore>((set, get) => {
         }
       } catch (e) {
         console.error("Failed to open vault:", e);
-        alert(`Failed to open vault: ${e}`);
+        toastError("Failed to open vault", e);
       } finally {
         set({ loading: false });
       }
@@ -303,7 +304,7 @@ export const useStore = create<AppStore>((set, get) => {
         get().openNote(rel);
       } catch (e) {
         console.error("createNote failed", e);
-        alert(`Failed to create note: ${e}`);
+        toastError("Failed to create note", e);
       }
     },
 
@@ -313,7 +314,7 @@ export const useStore = create<AppStore>((set, get) => {
         await get().refreshTree();
       } catch (e) {
         console.error("createFolder failed", e);
-        alert(`Failed to create folder: ${e}`);
+        toastError("Failed to create folder", e);
       }
     },
 
@@ -327,7 +328,7 @@ export const useStore = create<AppStore>((set, get) => {
         commit(remapPaths(ws(), remap));
       } catch (e) {
         console.error("move failed", e);
-        alert(`Could not move: ${e}`);
+        toastError("Could not move", e);
       }
     },
 
@@ -345,7 +346,7 @@ export const useStore = create<AppStore>((set, get) => {
         commit(remapPaths(ws(), remap));
       } catch (e) {
         console.error("rename failed", e);
-        alert(`Could not rename: ${e}`);
+        toastError("Could not rename", e);
       }
     },
 
@@ -365,7 +366,7 @@ export const useStore = create<AppStore>((set, get) => {
         }
       } catch (e) {
         console.error("setParent failed", e);
-        alert(`Could not set parent: ${e}`);
+        toastError("Could not set parent", e);
       }
     },
 
@@ -382,7 +383,7 @@ export const useStore = create<AppStore>((set, get) => {
         invalidatePages();
       } catch (e) {
         console.error("delete failed", e);
-        alert(`Could not delete: ${e}`);
+        toastError("Could not delete", e);
       }
     },
 
@@ -400,7 +401,7 @@ export const useStore = create<AppStore>((set, get) => {
         invalidatePages();
       } catch (e) {
         console.error("delete folder failed", e);
-        alert(`Could not delete folder: ${e}`);
+        toastError("Could not delete folder", e);
       }
     },
 
@@ -476,7 +477,7 @@ export const useStore = create<AppStore>((set, get) => {
         invalidatePages();
         get().openNote(newRel);
       } catch (e) {
-        alert(`Could not create daily note: ${e}`);
+        toastError("Could not create daily note", e);
       }
     },
 

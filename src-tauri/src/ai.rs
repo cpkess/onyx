@@ -203,6 +203,18 @@ pub async fn chat_complete(cfg: &AiConfig, messages: Vec<ChatMessage>) -> Result
         .ok_or_else(|| "Empty chat response".into())
 }
 
+/// Pull the first JSON array out of a model response, tolerating the prose and
+/// ``` fences models wrap structured output in. Returns None if there is no
+/// bracketed span or it doesn't parse.
+pub fn json_array(s: &str) -> Option<Vec<serde_json::Value>> {
+    let start = s.find('[')?;
+    let end = s.rfind(']')?;
+    if end <= start {
+        return None;
+    }
+    serde_json::from_str(&s[start..=end]).ok()
+}
+
 #[derive(Serialize, Clone)]
 struct TokenEvent {
     id: String,
@@ -216,6 +228,40 @@ struct DoneEvent {
 struct ErrorEvent {
     id: String,
     error: String,
+}
+
+/// Move the longest valid UTF-8 prefix of `pending` onto `out`, leaving behind
+/// only the bytes of a character that is still incomplete. Invalid sequences are
+/// replaced and skipped so a corrupt byte can't stall the stream.
+fn decode_utf8_prefix(pending: &mut Vec<u8>, out: &mut String) {
+    loop {
+        match std::str::from_utf8(pending) {
+            Ok(s) => {
+                out.push_str(s);
+                pending.clear();
+                return;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                if valid > 0 {
+                    // Checked immediately above.
+                    out.push_str(std::str::from_utf8(&pending[..valid]).unwrap());
+                }
+                match e.error_len() {
+                    // Genuinely invalid — drop it and keep decoding.
+                    Some(n) => {
+                        pending.drain(..valid + n);
+                        out.push(char::REPLACEMENT_CHARACTER);
+                    }
+                    // Truncated trailing character — wait for the next chunk.
+                    None => {
+                        pending.drain(..valid);
+                        return;
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Stream a chat completion, emitting `ai-chat:token` / `ai-chat:done` /
@@ -273,6 +319,9 @@ pub async fn chat_stream(
 
     let mut stream = resp.bytes_stream();
     let mut buffer = String::new();
+    // Bytes of a multi-byte character split across two chunks. Decoding each
+    // chunk on its own would turn every such character into replacement chars.
+    let mut pending: Vec<u8> = Vec::new();
 
     while let Some(chunk) = stream.next().await {
         let bytes = match chunk {
@@ -288,7 +337,8 @@ pub async fn chat_stream(
                 return;
             }
         };
-        buffer.push_str(&String::from_utf8_lossy(&bytes));
+        pending.extend_from_slice(&bytes);
+        decode_utf8_prefix(&mut pending, &mut buffer);
 
         // Process complete SSE lines.
         while let Some(nl) = buffer.find('\n') {
@@ -319,4 +369,82 @@ pub async fn chat_stream(
     }
 
     let _ = app.emit("ai-chat:done", DoneEvent { id: request_id });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode_utf8_prefix, json_array};
+
+    #[test]
+    fn extracts_a_json_array_from_model_prose() {
+        assert_eq!(json_array(r#"["a","b"]"#).unwrap().len(), 2);
+        // Models routinely wrap the array in explanation and/or a fence.
+        let fenced = "Sure! Here you go:\n```json\n[{\"name\":\"x\"}]\n```\nHope that helps.";
+        assert_eq!(json_array(fenced).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn returns_none_when_there_is_no_parseable_array() {
+        assert_eq!(json_array("no brackets here"), None);
+        assert_eq!(json_array("] backwards ["), None);
+        assert_eq!(json_array("[not, valid, json]"), None);
+        assert_eq!(json_array("["), None);
+        assert_eq!(json_array(""), None);
+    }
+
+    #[test]
+    fn spans_from_the_first_bracket_to_the_last() {
+        // Two arrays in one response: the span covers both, so it only parses
+        // when the whole thing is a valid array — otherwise None, not a guess.
+        assert_eq!(json_array("[1] and [2]"), None);
+        assert_eq!(json_array("[[1],[2]]").unwrap().len(), 2);
+    }
+
+    fn decode(chunks: &[&[u8]]) -> String {
+        let mut pending = Vec::new();
+        let mut out = String::new();
+        for c in chunks {
+            pending.extend_from_slice(c);
+            decode_utf8_prefix(&mut pending, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn passes_ascii_through() {
+        assert_eq!(decode(&[b"hello ", b"world"]), "hello world");
+    }
+
+    #[test]
+    fn rejoins_a_character_split_across_chunks() {
+        // "é" is 0xC3 0xA9; a chunk boundary between them used to yield "ï¿½ï¿½".
+        assert_eq!(decode(&[&[b'a', 0xC3], &[0xA9, b'b']]), "aéb");
+        // A 4-byte emoji split three ways.
+        let emoji = "🎉".as_bytes();
+        assert_eq!(decode(&[&emoji[..1], &emoji[1..3], &emoji[3..]]), "🎉");
+    }
+
+    #[test]
+    fn holds_an_incomplete_tail_until_it_completes() {
+        let mut pending = Vec::new();
+        let mut out = String::new();
+        pending.extend_from_slice(&[b'x', 0xE2, 0x82]); // "x" + 2 of 3 bytes
+        decode_utf8_prefix(&mut pending, &mut out);
+        assert_eq!(out, "x");
+        assert_eq!(pending, vec![0xE2, 0x82]);
+
+        pending.push(0xAC); // completes "€"
+        decode_utf8_prefix(&mut pending, &mut out);
+        assert_eq!(out, "x€");
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn replaces_invalid_bytes_without_stalling() {
+        let mut pending = vec![b'a', 0xFF, b'b'];
+        let mut out = String::new();
+        decode_utf8_prefix(&mut pending, &mut out);
+        assert_eq!(out, "a\u{FFFD}b");
+        assert!(pending.is_empty());
+    }
 }

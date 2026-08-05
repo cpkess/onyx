@@ -5,7 +5,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use walkdir::WalkDir;
 
@@ -777,9 +777,8 @@ fn read_hcm_block(
 
     // Collect the comment text until `-->`.
     let mut inner = String::new();
-    for i in start..end {
-        let line = lines[i];
-        let mut seg = if i == start { first } else { line };
+    for (i, line) in lines.iter().enumerate().take(end).skip(start) {
+        let mut seg = if i == start { first } else { *line };
         if i == start {
             seg = seg.strip_prefix("<!--").unwrap_or(seg);
         }
@@ -841,13 +840,18 @@ pub fn remove_note(conn: &Connection, rel_path: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Wipe and rebuild the index from every `.md` file under `root`.
+/// Bring the index in line with the `.md` files under `root`, reparsing only the
+/// notes whose mtime changed and dropping the ones that disappeared. Returns the
+/// number of notes now indexed.
+///
+/// This runs on every external vault change, so the common case — nothing new —
+/// must stay cheap: one `stat` per file and no reads. Use [`rebuild_all`] when
+/// the index itself is suspect and everything should be reparsed.
 pub fn reindex_all(conn: &mut Connection, root: &Path) -> rusqlite::Result<usize> {
+    let known = indexed_mtimes(conn)?;
     let tx = conn.transaction()?;
-    tx.execute_batch(
-        "DELETE FROM notes; DELETE FROM links; DELETE FROM tags; DELETE FROM aliases; DELETE FROM fields; DELETE FROM tasks; DELETE FROM block_links; DELETE FROM blocks; DELETE FROM notes_fts;",
-    )?;
-    let mut count = 0;
+    let mut seen: HashSet<String> = HashSet::with_capacity(known.len());
+
     for entry in WalkDir::new(root)
         .into_iter()
         .filter_map(|e| e.ok())
@@ -865,7 +869,6 @@ pub fn reindex_all(conn: &mut Connection, root: &Path) -> rusqlite::Result<usize
             Ok(r) => r.to_string_lossy().replace('\\', "/"),
             Err(_) => continue,
         };
-        let content = std::fs::read_to_string(path).unwrap_or_default();
         let mtime = entry
             .metadata()
             .ok()
@@ -873,11 +876,43 @@ pub fn reindex_all(conn: &mut Connection, root: &Path) -> rusqlite::Result<usize
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
+        seen.insert(rel.clone());
+
+        // Unchanged since the last pass — the parsed rows are still valid.
+        // mtime has one-second granularity, so an external write in the same
+        // second as the previous one is missed until the file next changes.
+        if known.get(&rel) == Some(&mtime) {
+            continue;
+        }
+        let content = std::fs::read_to_string(path).unwrap_or_default();
         index_note(&tx, &rel, &content, mtime)?;
-        count += 1;
     }
+
+    // Notes deleted outside Onyx. Cascades clear their links/tags/blocks/etc.
+    for path in known.keys() {
+        if !seen.contains(path) {
+            remove_note(&tx, path)?;
+        }
+    }
+
     tx.commit()?;
-    Ok(count)
+    Ok(seen.len())
+}
+
+/// Every indexed note path and the mtime it was indexed at.
+fn indexed_mtimes(conn: &Connection) -> rusqlite::Result<HashMap<String, i64>> {
+    let mut stmt = conn.prepare("SELECT path, mtime FROM notes")?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+    rows.collect()
+}
+
+/// Drop the entire index and reparse every note. The escape hatch for a stale or
+/// corrupt index; [`reindex_all`] is what routine vault changes should use.
+pub fn rebuild_all(conn: &mut Connection, root: &Path) -> rusqlite::Result<usize> {
+    conn.execute_batch(
+        "DELETE FROM notes; DELETE FROM links; DELETE FROM tags; DELETE FROM aliases; DELETE FROM fields; DELETE FROM tasks; DELETE FROM block_links; DELETE FROM blocks; DELETE FROM notes_fts;",
+    )?;
+    reindex_all(conn, root)
 }
 
 /// Notes that link to `name` (the file stem of the target note).
@@ -1429,6 +1464,116 @@ mod tests {
         let loc = resolve_block(&conn, "nimbus-kickoff").unwrap().unwrap();
         assert_eq!(loc.path, "Daily/2026-07-06.md");
         assert!(loc.text.contains("Kicked off"));
+    }
+
+    /// A throwaway vault directory, removed by the caller.
+    fn temp_vault(tag: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "onyx_{tag}_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn title_of(conn: &Connection, path: &str) -> String {
+        conn.query_row("SELECT title FROM notes WHERE path = ?1", params![path], |r| {
+            r.get(0)
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn reindex_skips_notes_whose_mtime_is_unchanged() {
+        // The watcher calls this on every external change, so an unchanged note
+        // must not be reread. Poisoning the stored title proves the skip: only a
+        // reparse would restore it.
+        let root = temp_vault("skip");
+        std::fs::write(root.join("a.md"), "# Real Title\n").unwrap();
+
+        let mut conn = init_db(Path::new(":memory:")).unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+        assert_eq!(title_of(&conn, "a.md"), "Real Title");
+
+        conn.execute("UPDATE notes SET title = 'POISON'", []).unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+        assert_eq!(title_of(&conn, "a.md"), "POISON");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reindex_reparses_a_note_whose_mtime_moved() {
+        // Same setup, but with the recorded mtime pushed into the past — as an
+        // edit outside Onyx would leave it.
+        let root = temp_vault("stale");
+        std::fs::write(root.join("a.md"), "# Real Title\n").unwrap();
+
+        let mut conn = init_db(Path::new(":memory:")).unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+
+        conn.execute("UPDATE notes SET title = 'POISON', mtime = mtime - 100", [])
+            .unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+        assert_eq!(title_of(&conn, "a.md"), "Real Title");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reindex_picks_up_a_new_note_and_returns_the_count() {
+        let root = temp_vault("new");
+        std::fs::write(root.join("a.md"), "# A\n").unwrap();
+
+        let mut conn = init_db(Path::new(":memory:")).unwrap();
+        assert_eq!(reindex_all(&mut conn, &root).unwrap(), 1);
+
+        std::fs::write(root.join("b.md"), "# B\n[[A]]\n").unwrap();
+        assert_eq!(reindex_all(&mut conn, &root).unwrap(), 2);
+        assert_eq!(title_of(&conn, "b.md"), "B");
+        // The new note's links land too, not just its row.
+        assert_eq!(backlinks(&conn, "A").unwrap().len(), 1);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rebuild_reparses_everything_regardless_of_mtime() {
+        // The escape hatch behind "Reindex vault": mtimes match, so the
+        // incremental pass would skip, but a rebuild must still restore truth.
+        let root = temp_vault("rebuild");
+        std::fs::write(root.join("a.md"), "# Real Title\n").unwrap();
+
+        let mut conn = init_db(Path::new(":memory:")).unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+        conn.execute("UPDATE notes SET title = 'POISON'", []).unwrap();
+
+        assert_eq!(rebuild_all(&mut conn, &root).unwrap(), 1);
+        assert_eq!(title_of(&conn, "a.md"), "Real Title");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reindex_drops_a_deleted_note_and_its_rows() {
+        let root = temp_vault("del");
+        std::fs::write(root.join("a.md"), "# A\n#tag1\n").unwrap();
+        std::fs::write(root.join("b.md"), "# B\n[[A]]\n").unwrap();
+
+        let mut conn = init_db(Path::new(":memory:")).unwrap();
+        reindex_all(&mut conn, &root).unwrap();
+        assert_eq!(backlinks(&conn, "A").unwrap().len(), 1);
+
+        std::fs::remove_file(root.join("b.md")).unwrap();
+        assert_eq!(reindex_all(&mut conn, &root).unwrap(), 1);
+        // The cascade cleared b's link rows, not just its note row.
+        assert!(backlinks(&conn, "A").unwrap().is_empty());
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

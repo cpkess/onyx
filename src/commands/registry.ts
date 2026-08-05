@@ -62,7 +62,7 @@ export const commands: Command[] = [
     name: "Reindex vault (rebuild links, blocks & references)",
     run: () => {
       void api
-        .reindex()
+        .rebuildIndex()
         .then(() => {
           invalidatePages();
           invalidateBlockRefs();

@@ -281,7 +281,10 @@ export const api = {
   getPages: () => invoke<Page[]>("get_pages"),
   toggleTask: (path: string, line: number) =>
     invoke<void>("toggle_task", { path, line }),
+  /** Reparse only what changed on disk. Cheap; safe to call on every FS event. */
   reindex: () => invoke<number>("reindex"),
+  /** Throw the index away and reparse everything. For a stale/corrupt index. */
+  rebuildIndex: () => invoke<number>("rebuild_index"),
   resolveLink: (name: string) =>
     invoke<string | null>("resolve_link", { name }),
 

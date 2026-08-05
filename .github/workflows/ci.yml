@@ -1,0 +1,70 @@
+name: CI
+
+# Gate on the checks that already pass locally, so a regression shows up on the
+# PR rather than at release time. `release.yml` stays tag-driven and untouched.
+on:
+  # Branch pushes are covered by `pull_request` once a PR is open. Listening to
+  # both would double every run — and the Rust job burns macOS minutes at a 10x
+  # multiplier — so push is limited to the trunk.
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      # `npm run build` is `tsc && vite build`; this catches bundling failures
+      # that a typecheck alone would miss.
+      - name: Build
+        run: npm run build
+
+  rust:
+    name: Rust (tests, clippy)
+    # macOS: Onyx is a macOS-only Tauri app, and the crate's system deps
+    # (WebKit et al.) are only present here — the same runner release.yml uses.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned, not `stable`. Clippy gates on `-D warnings` below, and each new
+      # Rust release adds lints — on a floating toolchain that turns somebody
+      # else's PR red for code they didn't touch. Bump this deliberately.
+      # (`release.yml` stays on stable; it builds, it doesn't lint.)
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+          targets: aarch64-apple-darwin
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings

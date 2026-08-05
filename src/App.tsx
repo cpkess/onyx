@@ -9,6 +9,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { GraphView } from "./components/GraphView";
 import { Settings } from "./components/Settings";
 import { StatusBar } from "./components/StatusBar";
+import { Toasts } from "./components/Toasts";
 import { HoverPreview } from "./components/HoverPreview";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { DatePicker } from "./components/DatePicker";
@@ -156,6 +157,7 @@ export default function App() {
       <HoverPreview />
       <UpdateBanner />
       <ImportDropZone />
+      <Toasts />
     </div>
   );
 }

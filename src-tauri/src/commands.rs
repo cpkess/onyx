@@ -1,7 +1,10 @@
 //! The `#[tauri::command]` surface the React UI calls via `invoke`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Mutex;
 
+use once_cell::sync::Lazy;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
@@ -33,6 +36,11 @@ pub struct AiDocument {
     pub content: String,
 }
 
+/// Lowercased filename → where `resolve_asset` last found it. Reset when a vault
+/// is opened; entries are re-checked with `is_file()` before use, so a moved or
+/// deleted attachment falls back to the walk rather than resolving to nothing.
+static ASSET_PATHS: Lazy<Mutex<HashMap<String, PathBuf>>> = Lazy::new(Default::default);
+
 fn msg(role: &str, content: String) -> ChatMessage {
     ChatMessage {
         role: role.to_string(),
@@ -52,6 +60,18 @@ fn truncate(s: &str, n: usize) -> String {
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// A file's mtime as epoch seconds — the value `index::reindex_all` compares
+/// against, so writers must record this rather than the wall clock, or the next
+/// pass sees a mismatch and reparses a note that is already current.
+fn file_mtime(abs: &std::path::Path) -> i64 {
+    std::fs::metadata(abs)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
@@ -80,16 +100,6 @@ fn frontmatter_value(content: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Extract the first JSON array found in a model response.
-fn json_array(s: &str) -> Option<Vec<serde_json::Value>> {
-    let start = s.find('[')?;
-    let end = s.rfind(']')?;
-    if end <= start {
-        return None;
-    }
-    serde_json::from_str::<Vec<serde_json::Value>>(&s[start..=end]).ok()
-}
-
 #[tauri::command]
 pub fn get_last_vault(app: AppHandle) -> Option<String> {
     vault::load_last_vault(&app)
@@ -97,6 +107,7 @@ pub fn get_last_vault(app: AppHandle) -> Option<String> {
 
 #[tauri::command]
 pub fn open_vault(app: AppHandle, path: String) -> Result<VaultInfo, String> {
+    ASSET_PATHS.lock().unwrap().clear();
     let info = vault::open(&app, &path)?;
     // Open the Night Shift + Atoms databases for this vault.
     crate::night::on_vault_opened(&app, std::path::Path::new(&path));
@@ -125,10 +136,8 @@ pub fn write_note(state: State<AppState>, path: String, content: String) -> Resu
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         std::fs::write(&abs, &content).map_err(|e| e.to_string())?;
-        let mtime = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
+        vault::note_self_write(&abs);
+        let mtime = file_mtime(&abs);
         index::index_note(&ctx.conn, &path, &content, mtime).map_err(|e| e.to_string())
     })
 }
@@ -149,7 +158,8 @@ pub fn create_note(state: State<AppState>, path: String) -> Result<String, Strin
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         std::fs::write(&abs, "").map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &rel, "", 0).map_err(|e| e.to_string())?;
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &rel, "", file_mtime(&abs)).map_err(|e| e.to_string())?;
         Ok(rel)
     })
 }
@@ -191,13 +201,11 @@ pub fn append_to_note(
             match idx {
                 Some(i) => {
                     // Insert before the next heading (end of this section), else at end.
-                    let mut end = lines.len();
-                    for j in (i + 1)..lines.len() {
-                        if lines[j].trim_start().starts_with('#') {
-                            end = j;
-                            break;
-                        }
-                    }
+                    let end = lines[i + 1..]
+                        .iter()
+                        .position(|l| l.trim_start().starts_with('#'))
+                        .map(|off| i + 1 + off)
+                        .unwrap_or(lines.len());
                     lines.insert(end, text);
                 }
                 None => {
@@ -211,7 +219,9 @@ pub fn append_to_note(
         }
         let new_content = lines.join("\n");
         std::fs::write(&abs, &new_content).map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &rel, &new_content, now_secs()).map_err(|e| e.to_string())
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &rel, &new_content, file_mtime(&abs))
+            .map_err(|e| e.to_string())
     })
 }
 
@@ -245,25 +255,39 @@ pub fn resolve_asset(
             candidates.push(ctx.root.join(target));
         }
         for c in candidates {
-            if c.is_file() {
+            // `target` is note content and may contain `../`.
+            if c.is_file() && vault::contains(&ctx.root, &c) {
                 return Ok(Some(c.to_string_lossy().to_string()));
             }
         }
 
         // Fall back to a filename search across the vault (Obsidian-style embeds).
-        let fname = std::path::Path::new(target)
+        let Some(fname) = std::path::Path::new(target)
             .file_name()
-            .map(|s| s.to_string_lossy().to_lowercase());
-        if let Some(fname) = fname {
-            for entry in walkdir::WalkDir::new(&ctx.root)
-                .into_iter()
-                .filter_map(|e| e.ok())
+            .map(|s| s.to_string_lossy().to_lowercase())
+        else {
+            return Ok(None);
+        };
+
+        // The search below walks the whole vault, and a note's embeds are
+        // re-resolved on every render, so remember where each name was found.
+        let cached = ASSET_PATHS.lock().unwrap().get(&fname).cloned();
+        if let Some(hit) = cached {
+            if hit.is_file() {
+                return Ok(Some(hit.to_string_lossy().to_string()));
+            }
+        }
+
+        for entry in walkdir::WalkDir::new(&ctx.root)
+            .into_iter()
+            .filter_map(|e| e.ok())
+        {
+            if entry.file_type().is_file()
+                && entry.file_name().to_string_lossy().to_lowercase() == fname
             {
-                if entry.file_type().is_file()
-                    && entry.file_name().to_string_lossy().to_lowercase() == fname
-                {
-                    return Ok(Some(entry.path().to_string_lossy().to_string()));
-                }
+                let path = entry.path().to_path_buf();
+                ASSET_PATHS.lock().unwrap().insert(fname, path.clone());
+                return Ok(Some(path.to_string_lossy().to_string()));
             }
         }
         Ok(None)
@@ -302,7 +326,9 @@ pub fn save_attachment(
 ) -> Result<String, String> {
     with_vault(&state, |ctx| {
         let folder = folder.filter(|f| !f.trim().is_empty()).unwrap_or_else(|| "attachments".into());
-        let dir = ctx.root.join(folder.trim_matches('/'));
+        // Goes through `resolve` like every other write: the folder comes from
+        // settings, so a stray `../` should fail rather than escape the vault.
+        let dir = vault::resolve(&ctx.root, folder.trim_matches('/'))?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let ext = std::path::Path::new(&name)
             .extension()
@@ -548,7 +574,9 @@ pub fn ensure_block_id(state: State<AppState>, path: String, line: usize) -> Res
         lines[line] = format!("{trimmed} ^{id}");
         let new_content = lines.join("\n");
         std::fs::write(&abs, &new_content).map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &path, &new_content, now_secs()).map_err(|e| e.to_string())?;
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &path, &new_content, file_mtime(&abs))
+            .map_err(|e| e.to_string())?;
         Ok(id)
     })
 }
@@ -600,17 +628,30 @@ pub fn toggle_task(state: State<AppState>, path: String, line: usize) -> Result<
         };
         let new_content = lines.join("\n");
         std::fs::write(&abs, &new_content).map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &path, &new_content, now_secs()).map_err(|e| e.to_string())
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &path, &new_content, file_mtime(&abs))
+            .map_err(|e| e.to_string())
     })
 }
 
-/// Full reindex (used after the watcher reports external changes).
+/// Bring the index in line with the vault, reparsing only what changed on disk.
+/// Called whenever the watcher reports an external edit, so it stays cheap.
 #[tauri::command]
 pub fn reindex(state: State<AppState>) -> Result<usize, String> {
     let mut guard = state.vault.lock().unwrap();
     let ctx = guard.as_mut().ok_or("No vault is open")?;
     let root = ctx.root.clone();
     index::reindex_all(&mut ctx.conn, &root).map_err(|e| e.to_string())
+}
+
+/// Throw the index away and reparse every note — the "Reindex vault" command,
+/// for when the index itself is stale or corrupt rather than merely behind.
+#[tauri::command]
+pub fn rebuild_index(state: State<AppState>) -> Result<usize, String> {
+    let mut guard = state.vault.lock().unwrap();
+    let ctx = guard.as_mut().ok_or("No vault is open")?;
+    let root = ctx.root.clone();
+    index::rebuild_all(&mut ctx.conn, &root).map_err(|e| e.to_string())
 }
 
 /// Resolve a wikilink target name (file stem or alias) to a note path, if any.
@@ -751,7 +792,7 @@ pub async fn ai_index_vault(
                 return Err(e);
             }
         };
-        for ((p, idx, t), v) in batch.iter().zip(vecs.into_iter()) {
+        for ((p, idx, t), v) in batch.iter().zip(vecs) {
             embedded.push((p.clone(), *idx, t.clone(), v));
         }
         done += batch.len();
@@ -822,7 +863,8 @@ pub fn create_note_with_content(
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         std::fs::write(&abs, &content).map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &rel, &content, now_secs()).map_err(|e| e.to_string())?;
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &rel, &content, file_mtime(&abs)).map_err(|e| e.to_string())?;
         Ok(rel)
     })
 }
@@ -872,7 +914,7 @@ pub async fn ai_suggest_tags(
         ),
     ];
     let out = ai::chat_complete(&cfg, messages).await?;
-    let arr = json_array(&out).ok_or("Could not parse tags from model output")?;
+    let arr = ai::json_array(&out).ok_or("Could not parse tags from model output")?;
     let mut tags: Vec<String> = arr
         .into_iter()
         .filter_map(|v| {
@@ -959,7 +1001,7 @@ pub async fn ai_suggest_links(
         ),
     ];
     let out = ai::chat_complete(&cfg, messages).await?;
-    let arr = json_array(&out).ok_or("Could not parse link suggestions")?;
+    let arr = ai::json_array(&out).ok_or("Could not parse link suggestions")?;
     let mut suggestions = Vec::new();
     for v in arr {
         if let Some(idx) = v.get("index").and_then(|x| x.as_u64()) {
@@ -1423,7 +1465,7 @@ pub async fn ai_index_note(
             .map(|(_, t)| format!("{}\n\n{}", index::note_name(&path), t))
             .collect();
         let embedded = ai::embed(&cfg, inputs).await?;
-        for ((idx, t), v) in chunks.into_iter().zip(embedded.into_iter()) {
+        for ((idx, t), v) in chunks.into_iter().zip(embedded) {
             vecs.push((idx, t, v));
         }
     }
@@ -1682,7 +1724,8 @@ fn write_imported_note(
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         std::fs::write(&abs, markdown).map_err(|e| e.to_string())?;
-        index::index_note(&ctx.conn, &rel, markdown, now_secs()).map_err(|e| e.to_string())?;
+        vault::note_self_write(&abs);
+        index::index_note(&ctx.conn, &rel, markdown, file_mtime(&abs)).map_err(|e| e.to_string())?;
         Ok(rel)
     })
 }

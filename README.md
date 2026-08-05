@@ -234,7 +234,7 @@ A standalone `scripts/release-signed.sh` is also available for producing a signe
 
 ## Architecture
 
-- **Frontend:** React 18 + TypeScript + Vite, Zustand state, Tailwind CSS, CodeMirror 6 editor
+- **Frontend:** React 19 + TypeScript + Vite, Zustand state, Tailwind CSS, CodeMirror 6 editor
 - **Backend:** Rust via Tauri 2 (uses the system WKWebView — no bundled Chromium)
 - **Index/search:** SQLite (bundled) with the `sqlite-vec` extension for vector search
 - **AI:** LM Studio's OpenAI-compatible API (`/models`, `/embeddings`, streaming `/chat/completions`)

@@ -60,15 +60,6 @@ fn learned_exemplars(app: &AppHandle) -> String {
     out
 }
 
-fn json_array(s: &str) -> Option<Vec<serde_json::Value>> {
-    let start = s.find('[')?;
-    let end = s.rfind(']')?;
-    if end <= start {
-        return None;
-    }
-    serde_json::from_str(&s[start..=end]).ok()
-}
-
 /// Parse one model-produced item and insert it as an atom (deduped by
 /// signature). Returns true if a new atom was inserted.
 fn insert_atom_item(
@@ -194,7 +185,7 @@ pub async fn synthesize_note(app: &AppHandle, path: &str) -> Result<usize, Strin
             Ok(o) => o,
             Err(_) => return 0usize,
         };
-        let Some(arr) = json_array(&out) else { return 0usize };
+        let Some(arr) = ai::json_array(&out) else { return 0usize };
         arr.iter().filter(|item| insert_atom_item(app, setr, threshold, path, idx, item)).count()
     }))
     .buffer_unordered(parallel)
@@ -293,7 +284,7 @@ pub async fn post_synthesis(app: &AppHandle) {
         for batch in to_embed.chunks(32) {
             let inputs: Vec<String> = batch.iter().map(|(_, t)| t.clone()).collect();
             if let Ok(vecs) = ai::embed(&cfg, inputs).await {
-                for ((id, _), v) in batch.iter().zip(vecs.into_iter()) {
+                for ((id, _), v) in batch.iter().zip(vecs) {
                     let _ = with_atoms(app, |c| storage::upsert_atom_vec(c, *id, &v));
                 }
             }
