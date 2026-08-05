@@ -90,7 +90,7 @@ export function AtomsTab() {
             Synthesize vault
           </button>
         </div>
-        <div className="text-[11px] text-neutral-400">
+        <div className="onyx-meta">
           {busy
             ? progress
               ? `Synthesizing… ${progress.done}/${progress.total} (${status?.pending ?? 0} pending)`
@@ -107,7 +107,7 @@ export function AtomsTab() {
             className={`flex-1 rounded-md py-1 text-xs ${
               sub === t
                 ? "bg-[var(--onyx-accent)] font-medium text-white"
-                : "text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+                : "text-neutral-500 onyx-hoverable"
             }`}
           >
             {label}
@@ -125,7 +125,7 @@ export function AtomsTab() {
 
 function KindBadge({ kind }: { kind: string }) {
   return (
-    <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-neutral-500 dark:bg-white/10">
+    <span className="rounded bg-black/5 px-1.5 py-0.5 onyx-eyebrow dark:bg-white/10">
       {KIND_LABEL[kind] ?? kind}
     </span>
   );
@@ -269,7 +269,7 @@ function AtomCard({
         <input type="checkbox" checked={selected} onChange={onToggleSel} className="accent-[var(--onyx-accent)]" />
         <KindBadge kind={atom.kind} />
         <SubBar value={atom.substantiation} />
-        <span className="ml-auto text-[10px] text-neutral-400">{Math.round(atom.confidence * 100)}%</span>
+        <span className="ml-auto onyx-meta">{Math.round(atom.confidence * 100)}%</span>
       </div>
 
       {mode === "view" && (
@@ -421,22 +421,22 @@ function DiscoverCard({ atom, onOpen }: { atom: Atom; onOpen: () => void }) {
       <div className="mb-1 flex items-center gap-2">
         <KindBadge kind={atom.kind} />
         <SubBar value={atom.substantiation} />
-        <button onClick={onOpen} className="ml-auto truncate text-[10px] text-neutral-400 hover:text-[var(--onyx-accent)]">
+        <button onClick={onOpen} className="ml-auto truncate onyx-meta hover:text-[var(--onyx-accent)]">
           {atom.source_path.split("/").pop()?.replace(/\.md$/, "")}
         </button>
       </div>
       <p className="whitespace-pre-wrap text-sm text-neutral-800 dark:text-neutral-100">{atom.text}</p>
       {atom.evidence && <Evidence text={atom.evidence} />}
-      <button onClick={toggle} className="mt-1 text-[11px] text-[var(--onyx-accent)] hover:underline">
+      <button onClick={toggle} className="mt-1 onyx-meta text-[color:var(--onyx-accent)] hover:underline">
         {rels ? "Hide" : "Relations"}
       </button>
       {rels &&
         (rels.length === 0 ? (
-          <p className="mt-1 text-[11px] text-neutral-400">No relations yet.</p>
+          <p className="mt-1 onyx-meta">No relations yet.</p>
         ) : (
           <div className="mt-1 space-y-1">
             {rels.map((r, i) => (
-              <div key={i} className="text-[11px] text-neutral-500">
+              <div key={i} className="onyx-meta">
                 <span className="font-medium text-neutral-600 dark:text-neutral-300">
                   {r.direction === "out" ? r.kind : `${r.kind} (←)`}
                 </span>
@@ -477,7 +477,7 @@ function Decisions() {
         ))
       ) : (
         <div>
-          <button onClick={() => setTrace(null)} className="mb-2 text-[11px] text-[var(--onyx-accent)]">
+          <button onClick={() => setTrace(null)} className="mb-2 onyx-meta text-[color:var(--onyx-accent)]">
             ← All decisions
           </button>
           <div className="mb-2 rounded-md border border-[var(--onyx-accent)]/40 bg-[var(--onyx-accent)]/5 p-2">
@@ -492,7 +492,7 @@ function Decisions() {
                 <KindBadge kind={a.kind} />
                 <button
                   onClick={() => openNote(a.source_path)}
-                  className="ml-auto truncate text-[10px] text-neutral-400 hover:text-[var(--onyx-accent)]"
+                  className="ml-auto truncate onyx-meta hover:text-[var(--onyx-accent)]"
                 >
                   {a.source_path.split("/").pop()?.replace(/\.md$/, "")}
                 </button>
@@ -576,7 +576,7 @@ function AtomLine({ atom, onOpen }: { atom: Atom; onOpen: () => void }) {
     <div className="flex items-baseline gap-2">
       <KindBadge kind={atom.kind} />
       <span className="flex-1 text-sm text-neutral-800 dark:text-neutral-100">{atom.text}</span>
-      <button onClick={onOpen} className="text-[10px] text-neutral-400 hover:text-[var(--onyx-accent)]">
+      <button onClick={onOpen} className="onyx-meta hover:text-[var(--onyx-accent)]">
         {atom.source_path.split("/").pop()?.replace(/\.md$/, "")}
       </button>
     </div>

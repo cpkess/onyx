@@ -37,7 +37,10 @@ export function TabBar({ pane }: { pane: Pane }) {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-neutral-900">
+    <div
+      role="tablist"
+      className="onyx-chrome flex h-[var(--onyx-h-tabbar)] shrink-0 items-stretch overflow-x-auto border-b"
+    >
       {pane.tabs.map((path) => {
         const isActive = path === pane.activeTab;
         return (
@@ -51,13 +54,11 @@ export function TabBar({ pane }: { pane: Pane }) {
               );
               e.dataTransfer.effectAllowed = "move";
             }}
+            role="tab"
+            aria-selected={isActive}
             onClick={() => setActiveInPane(pane.id, path)}
             onContextMenu={(e) => onContext(e, path)}
-            className={`group flex cursor-pointer items-center gap-2 border-r border-black/10 px-3 text-sm dark:border-white/10 ${
-              isActive
-                ? "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
-                : "text-neutral-500 hover:bg-black/5 dark:hover:bg-white/5"
-            }`}
+            className="onyx-tab-doc group flex cursor-pointer items-center gap-2 border-r px-3 text-sm"
           >
             <span className="max-w-[12rem] truncate">{noteName(path)}</span>
             <button
@@ -65,7 +66,8 @@ export function TabBar({ pane }: { pane: Pane }) {
                 e.stopPropagation();
                 closeTabInPane(pane.id, path);
               }}
-              className="rounded px-1 leading-none text-neutral-400 opacity-0 hover:bg-black/10 group-hover:opacity-100 dark:hover:bg-white/10"
+              aria-label={`Close ${noteName(path)}`}
+              className="onyx-hoverable rounded px-1 leading-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             >
               ×
             </button>

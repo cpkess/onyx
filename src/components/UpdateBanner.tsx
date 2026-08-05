@@ -59,7 +59,7 @@ export function UpdateBanner() {
           </button>
           <button
             onClick={() => setDismissed(true)}
-            className="rounded-md px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-md px-3 py-1 text-xs text-neutral-500 onyx-hoverable"
           >
             Later
           </button>

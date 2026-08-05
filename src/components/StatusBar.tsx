@@ -14,7 +14,7 @@ export function StatusBar() {
   const mode = useStore((s) => (activeTab ? s.noteModes[activeTab] ?? "live" : null));
 
   return (
-    <div className="flex h-6 shrink-0 items-center gap-4 border-t border-black/10 bg-neutral-50 px-3 text-xs text-neutral-500 dark:border-white/10 dark:bg-neutral-900">
+    <div className="onyx-chrome flex h-[var(--onyx-h-status)] shrink-0 items-center gap-4 border-t px-3 text-xs text-[color:var(--onyx-muted)]">
       <span>{vault?.note_count ?? 0} notes</span>
       {activeTab && <span className="truncate">{noteName(activeTab)}</span>}
       <div className="flex-1" />

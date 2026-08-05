@@ -47,7 +47,7 @@ export function MonthGrid({
 
   return (
     <div>
-      <div className="grid grid-cols-7 text-center text-[10px] uppercase tracking-wide text-neutral-400">
+      <div className="grid grid-cols-7 text-center onyx-eyebrow">
         {weekdays.map((w, i) => (
           <div key={i} className="py-1">
             {w}

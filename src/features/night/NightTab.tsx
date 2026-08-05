@@ -26,7 +26,7 @@ export function NightTab() {
             className={`flex-1 rounded-md py-1 text-xs ${
               sub === t
                 ? "bg-[var(--onyx-accent)] font-medium text-white"
-                : "text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+                : "text-neutral-500 onyx-hoverable"
             }`}
           >
             {label}
@@ -121,10 +121,10 @@ function Review() {
       {items.map((s) => (
         <div key={s.id} className="mb-2 rounded-md border border-black/10 p-2 dark:border-white/10">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-neutral-500 dark:bg-white/10">
+            <span className="rounded bg-black/5 px-1.5 py-0.5 onyx-eyebrow dark:bg-white/10">
               {s.kind}
             </span>
-            <span className="text-[10px] text-neutral-400">
+            <span className="onyx-meta">
               {Math.round(s.confidence * 100)}%
             </span>
           </div>

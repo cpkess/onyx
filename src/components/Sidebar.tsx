@@ -41,25 +41,26 @@ export function Sidebar() {
     };
   }, [activeTab]);
 
+  // "AI", not "Assist": the Assist panel is one of the four tools *inside* this
+  // tab, and naming both levels the same made "Assist › Assist" a real path.
+  // "AI" also matches how the command palette already refers to these.
   const tabs: [SidebarTab, string][] = [
     ["note", "Note"],
-    ["assist", "Assist"],
+    ["assist", "AI"],
     ["atoms", "Atoms"],
-    ["calendar", "📅"],
+    ["calendar", "Calendar"],
   ];
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 border-b border-black/10 text-xs dark:border-white/10">
+      <div role="tablist" className="onyx-divider flex shrink-0 border-b text-xs">
         {tabs.map(([t, label]) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`flex-1 py-2 ${
-              tab === t
-                ? "border-b-2 border-[var(--onyx-accent)] font-medium text-neutral-800 dark:text-neutral-100"
-                : "text-neutral-500"
-            }`}
+            className="onyx-tab-panel flex-1 py-2"
           >
             {label}
           </button>
@@ -90,16 +91,14 @@ function AiTab({ activeTab }: { activeTab: string | null }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 gap-1 px-2 py-1.5">
+      <div role="tablist" className="flex shrink-0 gap-1 px-2 py-1.5">
         {tools.map(([t, label]) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tool === t}
             onClick={() => setTool(t)}
-            className={`flex-1 rounded-md py-1 text-xs ${
-              tool === t
-                ? "bg-[var(--onyx-accent)] font-medium text-white"
-                : "text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
-            }`}
+            className="onyx-tab-sub flex-1 py-1 text-xs"
           >
             {label}
           </button>
@@ -135,7 +134,7 @@ function Collapsible({
     <div className="border-b border-black/5 dark:border-white/5">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500 hover:bg-black/5 dark:hover:bg-white/5"
+        className="flex w-full items-center gap-1 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500 onyx-hoverable"
       >
         <span className="inline-block w-3 text-neutral-400">{open ? "▾" : "▸"}</span>
         {title}
@@ -197,7 +196,7 @@ function PropertiesPanel({ activeTab, content }: { activeTab: string; content: s
           <button
             onClick={() => remove(i)}
             title="Remove property"
-            className="shrink-0 rounded px-1 text-xs text-neutral-400 hover:bg-black/5 dark:hover:bg-white/10"
+            className="shrink-0 rounded px-1 text-xs text-neutral-400 onyx-hoverable"
           >
             ✕
           </button>
@@ -205,7 +204,7 @@ function PropertiesPanel({ activeTab, content }: { activeTab: string; content: s
       ))}
       <button
         onClick={add}
-        className="mt-1 rounded px-1 text-xs text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+        className="mt-1 rounded px-1 text-xs text-neutral-500 onyx-hoverable"
       >
         ＋ Add property
       </button>
@@ -230,7 +229,7 @@ function NoteTab({ activeTab, content }: { activeTab: string | null; content: st
             {tags.map((t) => (
               <span
                 key={t}
-                className="rounded-full bg-black/5 px-2 py-0.5 text-xs text-[#56b6c2] dark:bg-white/10"
+                className="rounded-full bg-black/5 px-2 py-0.5 text-xs text-[color:var(--onyx-tag)] dark:bg-white/10"
               >
                 #{t}
               </span>
@@ -324,7 +323,7 @@ function LinksTab({ activeTab, content }: { activeTab: string | null; content: s
             disabled={!o.path}
             className={`block w-full truncate rounded p-1.5 text-left text-sm ${
               o.path
-                ? "text-[var(--onyx-accent)] hover:bg-black/5 dark:hover:bg-white/5"
+                ? "text-[var(--onyx-accent)] onyx-hoverable"
                 : "text-neutral-400"
             }`}
           >
@@ -367,7 +366,7 @@ function AtomRow({ atom, onClick }: { atom: Atom; onClick?: () => void }) {
       onClick={onClick}
       disabled={!onClick}
       className={`mb-1 block w-full rounded p-1.5 text-left ${
-        onClick ? "hover:bg-black/5 dark:hover:bg-white/5" : "cursor-default"
+        onClick ? "onyx-hoverable" : "cursor-default"
       }`}
     >
       <span
@@ -529,7 +528,7 @@ function LinkRow({ title, sub, onClick }: { title: string; sub?: string; onClick
   return (
     <button
       onClick={onClick}
-      className="mb-1 block w-full rounded p-2 text-left hover:bg-black/5 dark:hover:bg-white/5"
+      className="mb-1 block w-full rounded p-2 text-left onyx-hoverable"
     >
       <div className="truncate text-sm font-medium text-neutral-700 dark:text-neutral-200">
         {title}

@@ -53,7 +53,7 @@ export function ContextMenu({
             item.onClick();
             onClose();
           }}
-          className={`block w-full px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10 ${
+          className={`block w-full px-3 py-1.5 text-left onyx-hoverable ${
             item.danger
               ? "text-red-500"
               : "text-neutral-700 dark:text-neutral-200"

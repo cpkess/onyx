@@ -244,7 +244,7 @@ export function CommandPalette() {
           </div>
         </div>
 
-        <div className="max-h-[50vh] overflow-y-auto border-t border-black/10 dark:border-white/10">
+        <div className="max-h-[50vh] overflow-y-auto border-t onyx-divider">
           {busy && (
             <div className="px-4 py-3 text-center text-sm text-neutral-400">Searching…</div>
           )}

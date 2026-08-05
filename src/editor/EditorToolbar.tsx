@@ -9,7 +9,7 @@ import {
 } from "./activeEditor";
 
 const BTN =
-  "rounded px-1.5 py-0.5 text-xs text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10";
+  "rounded px-1.5 py-0.5 text-xs text-neutral-500 onyx-hoverable";
 const DIV = "mx-1 h-4 w-px shrink-0 bg-black/10 dark:bg-white/10";
 
 /** A small button that acts on the editor without stealing its focus. */

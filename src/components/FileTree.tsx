@@ -162,7 +162,7 @@ function TreeItem({
         onContextMenu={(e) => ctx.onContext(e, node)}
         style={pad}
         onClick={() => openNote(node.path)}
-        className={`flex w-full items-center gap-1 rounded py-1 pr-2 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5 ${dropRing} ${
+        className={`flex w-full items-center gap-1 rounded py-1 pr-2 text-left text-sm onyx-hoverable ${dropRing} ${
           isActive
             ? "bg-black/5 text-neutral-900 dark:bg-white/10 dark:text-white"
             : "text-neutral-600 dark:text-neutral-400"
@@ -362,14 +362,14 @@ export function FileTree() {
             <button
               onClick={() => startCreate("note")}
               title="New note"
-              className="rounded px-1.5 text-base leading-none text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded px-1.5 text-base leading-none text-neutral-500 onyx-hoverable"
             >
               ＋
             </button>
             <button
               onClick={() => startCreate("folder")}
               title="New folder"
-              className="rounded px-1.5 text-base leading-none text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded px-1.5 text-base leading-none text-neutral-500 onyx-hoverable"
             >
               🗀
             </button>

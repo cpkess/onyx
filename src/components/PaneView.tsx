@@ -40,7 +40,7 @@ export function PaneView({ pane, showSplitBorder }: { pane: Pane; showSplitBorde
       onDragLeave={() => setDragOver(false)}
       onDrop={onDrop}
       className={`relative flex min-w-0 flex-1 flex-col bg-white dark:bg-neutral-950/40 ${
-        showSplitBorder ? "border-l border-black/10 dark:border-white/10" : ""
+        showSplitBorder ? "border-l onyx-divider" : ""
       } ${dragOver ? "ring-2 ring-inset ring-[var(--onyx-accent)]/50" : ""}`}
     >
       {panesCount > 1 && (

@@ -28,42 +28,51 @@ function Toolbar() {
   const toggleSidebar = useStore((s) => s.toggleSidebar);
 
   return (
-    <div className="flex h-10 shrink-0 items-center gap-2 border-b border-black/10 bg-neutral-50 px-3 dark:border-white/10 dark:bg-neutral-900">
-      <span className="font-semibold text-neutral-800 dark:text-neutral-100">
-        Onyx
+    <header className="onyx-chrome flex h-[var(--onyx-h-toolbar)] shrink-0 items-center gap-2 border-b px-3">
+      {/* The vault name is the subject of the window; the app name is context
+        * for it, not a peer — hence the weight split rather than two bold words. */}
+      <span className="text-[color:var(--onyx-muted)]">Onyx</span>
+      <span className="text-[color:var(--onyx-border)]" aria-hidden="true">
+        /
       </span>
-      <span className="text-neutral-300 dark:text-neutral-600">/</span>
-      <span className="truncate text-sm text-neutral-500">{vault?.name}</span>
+      <span className="truncate font-medium text-[color:var(--onyx-text)]">
+        {vault?.name}
+      </span>
       <div className="flex-1" />
-      <button
-        onClick={() => openPalette("files")}
-        className="rounded px-2 py-1 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
-        title="Quick open (⌘O) · Commands (⌘P)"
-      >
+      {/* Named, like every other control group. `⚙` and `⮞` left two of these
+        * four as glyphs, so the row read as two buttons and two symbols. */}
+      <ToolbarButton onClick={() => openPalette("files")} hint="⌘O">
         Search
-      </button>
-      <button
-        onClick={() => setGraphOpen(true)}
-        className="rounded px-2 py-1 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
-        title="Graph view (⌘G)"
-      >
+      </ToolbarButton>
+      <ToolbarButton onClick={() => setGraphOpen(true)} hint="⌘G">
         Graph
-      </button>
-      <button
-        onClick={() => setSettingsOpen(true)}
-        className="rounded px-2 py-1 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
-        title="Settings"
-      >
-        ⚙
-      </button>
-      <button
-        onClick={toggleSidebar}
-        className="rounded px-2 py-1 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
-        title="Toggle sidebar (⌘\)"
-      >
-        ⮞
-      </button>
-    </div>
+      </ToolbarButton>
+      <ToolbarButton onClick={() => setSettingsOpen(true)}>Settings</ToolbarButton>
+      <ToolbarButton onClick={toggleSidebar} hint="⌘\">
+        Panel
+      </ToolbarButton>
+    </header>
+  );
+}
+
+/** A toolbar action. `hint` is the shortcut, shown in the tooltip. */
+function ToolbarButton({
+  onClick,
+  hint,
+  children,
+}: {
+  onClick: () => void;
+  hint?: string;
+  children: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={hint ? `${children} (${hint})` : children}
+      className="onyx-hoverable rounded-md px-2 py-1 text-sm text-[color:var(--onyx-muted)]"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -133,7 +142,10 @@ export default function App() {
     <div className="flex h-full flex-col bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
       <Toolbar />
       <div className="flex min-h-0 flex-1">
-        <aside className="w-60 shrink-0 overflow-hidden border-r border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-neutral-900">
+        <aside
+          aria-label="Navigation"
+          className="onyx-chrome w-[var(--onyx-rail-left)] shrink-0 overflow-hidden border-r"
+        >
           <LeftSidebar />
         </aside>
         <main className="flex min-w-0 flex-1">
@@ -142,7 +154,10 @@ export default function App() {
           ))}
         </main>
         {sidebarOpen && (
-          <aside className="w-72 shrink-0 overflow-hidden border-l border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-neutral-900">
+          <aside
+            aria-label="Context"
+            className="onyx-chrome w-[var(--onyx-rail-right)] shrink-0 overflow-hidden border-l"
+          >
             <Sidebar />
           </aside>
         )}

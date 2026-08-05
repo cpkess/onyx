@@ -51,7 +51,7 @@ export function Settings() {
               className={`mb-0.5 block w-full rounded px-3 py-1.5 text-left text-sm ${
                 tab === t
                   ? "bg-black/5 font-medium text-neutral-900 dark:bg-white/10 dark:text-white"
-                  : "text-neutral-500 hover:bg-black/5 dark:hover:bg-white/5"
+                  : "text-neutral-500 onyx-hoverable"
               }`}
             >
               {lbl}
@@ -65,7 +65,7 @@ export function Settings() {
             </h2>
             <button
               onClick={() => setOpen(false)}
-              className="rounded px-2 text-neutral-400 hover:bg-black/5 dark:hover:bg-white/10"
+              className="rounded px-2 text-neutral-400 onyx-hoverable"
             >
               ✕
             </button>
@@ -83,7 +83,7 @@ export function Settings() {
                 <h3 className="mb-3 text-sm font-semibold text-neutral-900 dark:text-white">
                   Nightly review
                 </h3>
-                <div className="h-[30rem] overflow-hidden rounded-lg border border-black/10 dark:border-white/10">
+                <div className="h-[30rem] overflow-hidden rounded-lg border onyx-divider">
                   <NightTab />
                 </div>
               </div>
@@ -295,7 +295,7 @@ function CategoriesEditor() {
             />
             <button
               onClick={() => remove(i)}
-              className="shrink-0 rounded px-2 py-1 text-sm text-neutral-400 hover:bg-black/5 dark:hover:bg-white/10"
+              className="shrink-0 rounded px-2 py-1 text-sm text-neutral-400 onyx-hoverable"
               title="Remove category"
             >
               ✕

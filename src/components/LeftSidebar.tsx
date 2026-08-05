@@ -9,25 +9,24 @@ export function LeftSidebar() {
   const tab = useStore((s) => s.leftTab);
   const setTab = useStore((s) => s.setLeftTab);
 
-  const tabs: [LeftTab, string, string][] = [
-    ["files", "Files", "Files"],
-    ["bookmarks", "★", "Bookmarks"],
-    ["tags", "#", "Tags"],
+  // Every tab in this app is named, never drawn. A group that mixes the two
+  // ("Files", "★", "#") makes the user guess which controls have words.
+  const tabs: [LeftTab, string][] = [
+    ["files", "Files"],
+    ["bookmarks", "Bookmarks"],
+    ["tags", "Tags"],
   ];
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 border-b border-black/10 text-xs dark:border-white/10">
-        {tabs.map(([t, label, title]) => (
+      <div role="tablist" className="onyx-divider flex shrink-0 border-b text-xs">
+        {tabs.map(([t, label]) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
-            title={title}
-            className={`flex-1 py-2 ${
-              tab === t
-                ? "border-b-2 border-[var(--onyx-accent)] font-medium text-neutral-800 dark:text-neutral-100"
-                : "text-neutral-500"
-            }`}
+            className="onyx-tab-panel flex-1 py-2"
           >
             {label}
           </button>
@@ -65,9 +64,9 @@ function TagsView() {
         <div key={tag}>
           <button
             onClick={() => toggle(tag)}
-            className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5"
+            className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm onyx-hoverable"
           >
-            <span className="truncate text-[#56b6c2]">#{tag}</span>
+            <span className="truncate text-[color:var(--onyx-tag)]">#{tag}</span>
             <span className="text-xs text-neutral-400">{count}</span>
           </button>
           {expanded === tag &&
@@ -75,7 +74,7 @@ function TagsView() {
               <button
                 key={p}
                 onClick={() => openNote(p)}
-                className="block w-full truncate rounded py-1 pl-5 pr-2 text-left text-xs text-neutral-500 hover:bg-black/5 dark:hover:bg-white/5"
+                className="block w-full truncate rounded py-1 pl-5 pr-2 text-left text-xs text-neutral-500 onyx-hoverable"
               >
                 {noteName(p)}
               </button>

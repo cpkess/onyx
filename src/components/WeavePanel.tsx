@@ -112,7 +112,7 @@ export function WeavePanel() {
             key={w.id}
             className="mb-1.5 rounded-md border border-black/10 p-2 dark:border-white/10"
           >
-            <div className="mb-1 text-[10px] uppercase tracking-wide text-[var(--onyx-accent)]">
+            <div className="mb-1 onyx-eyebrow text-[color:var(--onyx-accent)]">
               {KIND_LABEL[w.kind]}
             </div>
             <div className="mb-1.5 break-words text-sm text-neutral-700 dark:text-neutral-200">
@@ -127,7 +127,7 @@ export function WeavePanel() {
               </button>
               <button
                 onClick={() => ignore(w)}
-                className="rounded px-2 py-0.5 text-xs text-neutral-400 hover:bg-black/5 dark:hover:bg-white/5"
+                className="rounded px-2 py-0.5 text-xs text-neutral-400 onyx-hoverable"
               >
                 Ignore
               </button>

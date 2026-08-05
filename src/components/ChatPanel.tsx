@@ -81,14 +81,14 @@ export function ChatPanel() {
         <button
           onClick={() => setMessages([])}
           title="Clear chat"
-          className="rounded px-1.5 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded px-1.5 text-sm text-neutral-500 onyx-hoverable"
         >
           ⌫
         </button>
         <button
           onClick={() => openSettings(true)}
           title="AI settings"
-          className="rounded px-1.5 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded px-1.5 text-sm text-neutral-500 onyx-hoverable"
         >
           ⚙
         </button>
@@ -121,7 +121,7 @@ export function ChatPanel() {
                 : "bg-black/5 text-neutral-700 dark:bg-white/5 dark:text-neutral-200"
             }`}
           >
-            <div className="mb-0.5 text-[10px] uppercase tracking-wide text-neutral-400">
+            <div className="mb-0.5 onyx-eyebrow">
               {m.role}
             </div>
             {m.role === "assistant" ? (
@@ -136,7 +136,7 @@ export function ChatPanel() {
         ))}
         {sources.length > 0 && (
           <div className="rounded-lg border border-black/10 p-2 dark:border-white/10">
-            <div className="mb-1 text-[10px] uppercase tracking-wide text-neutral-400">
+            <div className="mb-1 onyx-eyebrow">
               Sources
             </div>
             <div className="flex flex-wrap gap-1.5">

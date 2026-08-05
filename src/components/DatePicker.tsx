@@ -68,7 +68,7 @@ export function DatePicker() {
     });
 
   const navBtn =
-    "rounded px-1.5 py-0.5 text-sm text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10";
+    "rounded px-1.5 py-0.5 text-sm text-neutral-500 onyx-hoverable";
 
   return (
     <div
