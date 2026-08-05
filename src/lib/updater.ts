@@ -1,6 +1,7 @@
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
+import { toastInfo } from "../state/toasts";
 
 /** The running app version (from tauri.conf.json). */
 export async function currentVersion(): Promise<string> {
@@ -15,7 +16,7 @@ export async function currentVersion(): Promise<string> {
 export async function manualUpdateCheck(): Promise<void> {
   const u = await checkForUpdate();
   if (!u) {
-    alert("Onyx is up to date.");
+    toastInfo("Onyx is up to date.");
     return;
   }
   if (confirm(`Onyx ${u.version} is available. Install and restart now?`)) {

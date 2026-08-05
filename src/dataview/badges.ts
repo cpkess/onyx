@@ -29,9 +29,21 @@ export type BadgeFormat = Record<string, BadgeRule[]>;
 
 const SENTINEL = /^\s*%%\s*onyx-badges:\s*(.*?)\s*%%\s*$/;
 
-/** Resolve a rule's color to a hex string (named palette, else the raw value). */
+/** `#rgb`, `#rrggbb`, or `#rrggbbaa`. */
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/**
+ * Resolve a rule's color: a named palette entry, else a literal hex color.
+ *
+ * Anything else falls back to gray. The result is interpolated into a `style`
+ * attribute when rendering a table cell, and rules come from JSON inside the
+ * note (`%% onyx-badges: … %%`), so an unvalidated value here would let note
+ * content close the attribute and inject markup.
+ */
 export function badgeColorHex(color: string): string {
-  return BADGE_COLORS[color] ?? color;
+  const named = BADGE_COLORS[color];
+  if (named) return named;
+  return HEX_COLOR.test(color.trim()) ? color.trim() : BADGE_COLORS.gray;
 }
 
 /** Serialize a format to the sentinel line, or "" when there are no rules. */
@@ -41,6 +53,24 @@ export function serializeBadgeFormat(fmt: BadgeFormat): string {
   return `%% onyx-badges: ${JSON.stringify(Object.fromEntries(entries))} %%`;
 }
 
+/**
+ * Keep only the well-formed entries of a parsed sentinel. The JSON is authored
+ * by hand as often as by the builder UI, and a column whose value is not an
+ * array of rules would otherwise blow up in `matchBadge` while rendering.
+ */
+function coerceBadgeFormat(obj: object): BadgeFormat {
+  const out: BadgeFormat = {};
+  for (const [header, rules] of Object.entries(obj)) {
+    if (!Array.isArray(rules)) continue;
+    const clean = rules.filter(
+      (r): r is BadgeRule =>
+        !!r && typeof r === "object" && typeof r.value === "string" && typeof r.color === "string"
+    );
+    if (clean.length > 0) out[header] = clean;
+  }
+  return out;
+}
+
 /** Parse the sentinel line out of a block body; null if absent or malformed. */
 export function parseBadgeFormat(text: string): BadgeFormat | null {
   for (const line of text.split("\n")) {
@@ -48,7 +78,9 @@ export function parseBadgeFormat(text: string): BadgeFormat | null {
     if (!m) continue;
     try {
       const obj = JSON.parse(m[1]) as unknown;
-      if (obj && typeof obj === "object") return obj as BadgeFormat;
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        return coerceBadgeFormat(obj);
+      }
     } catch {
       return null;
     }

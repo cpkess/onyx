@@ -1,4 +1,5 @@
 import { renderInline } from "../editor/render/markdown";
+import { escapeAttr as escAttr, escapeHtml as escHtml } from "../editor/render/escape";
 import { getCachedBlockRefs, getCachedAtoms } from "../dataview/blockrefs";
 import { getCachedPages } from "../dataview/pages";
 import type { BlockRef, Page } from "../lib/api";
@@ -20,13 +21,6 @@ export interface PrimitiveCtx {
 export interface Primitive {
   title: string;
   render(params: Record<string, string>, ctx: PrimitiveCtx): string;
-}
-
-function escHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-function escAttr(s: string): string {
-  return s.replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
 /** The page's linked-reference blocks, excluding the page's own note. */

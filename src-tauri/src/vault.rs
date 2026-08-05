@@ -3,8 +3,10 @@
 
 use notify::event::ModifyKind;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use once_cell::sync::Lazy;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -169,6 +171,44 @@ pub fn open(app: &AppHandle, root_str: &str) -> Result<VaultInfo, String> {
     })
 }
 
+// ---- Self-write suppression ----
+//
+// Commands that write notes (`write_note`, `toggle_task`, …) already update the
+// index incrementally for the note they touched. The write then lands in the FS
+// watcher as an event, which would make the UI ask for a vault-wide reindex —
+// so a single autosave costs a full rebuild. Recording our own writes lets the
+// watcher drop that echo and react only to genuinely external edits.
+
+/// Absolute path → when Onyx last wrote it.
+static SELF_WRITES: Lazy<Mutex<HashMap<PathBuf, Instant>>> = Lazy::new(Default::default);
+
+/// How long a recorded write suppresses watcher events for that path. Kept short:
+/// an external edit arriving within this window of one of our own writes is
+/// swallowed, and the next change to that file picks it up.
+const SELF_WRITE_TTL: Duration = Duration::from_millis(1000);
+
+/// Canonicalize so watcher paths (which the OS may report through symlinks, e.g.
+/// `/private/var` vs `/var` on macOS) compare equal to the ones we record.
+fn canonical(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Record that Onyx itself just wrote `abs`, so the watcher ignores the echo.
+pub fn note_self_write(abs: &Path) {
+    let now = Instant::now();
+    let mut map = SELF_WRITES.lock().unwrap();
+    map.retain(|_, t| now.duration_since(*t) < SELF_WRITE_TTL);
+    map.insert(canonical(abs), now);
+}
+
+/// Whether `abs` was written by Onyx within the TTL. Non-consuming: one write can
+/// surface as several events (create + data + metadata), and all should be dropped.
+fn is_self_write(abs: &Path) -> bool {
+    let map = SELF_WRITES.lock().unwrap();
+    map.get(&canonical(abs))
+        .is_some_and(|t| t.elapsed() < SELF_WRITE_TTL)
+}
+
 /// Watch the vault directory; emit `vault-changed` to the UI on `.md` changes.
 fn start_watcher(app: &AppHandle, root: &Path) -> notify::Result<RecommendedWatcher> {
     let app_handle = app.clone();
@@ -183,11 +223,20 @@ fn start_watcher(app: &AppHandle, root: &Path) -> notify::Result<RecommendedWatc
             EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(_)) => return,
             _ => {}
         }
-        let relevant = event.paths.iter().any(|p| {
-            p.extension().and_then(|e| e.to_str()) == Some("md")
-                && !p.components().any(|c| c.as_os_str() == ".onyx")
-        });
-        if !relevant {
+        let relevant: Vec<_> = event
+            .paths
+            .iter()
+            .filter(|p| {
+                p.extension().and_then(|e| e.to_str()) == Some("md")
+                    && !p.components().any(|c| c.as_os_str() == ".onyx")
+            })
+            .collect();
+        if relevant.is_empty() {
+            return;
+        }
+        // Drop the echo of our own writes — those notes are already indexed.
+        // Only when every touched path is ours; a mixed event still needs a pass.
+        if relevant.iter().all(|p| is_self_write(p)) {
             return;
         }
         // Coalesce bursts of FS events into at most one emit per 250ms.
@@ -235,6 +284,12 @@ pub fn sanitize_rel_path(rel: &str) -> String {
         .join("/")
 }
 
+/// Whether `path` lands inside `root`. Lexical, like [`resolve`] — for paths that
+/// were built by joining rather than resolved from a vault-relative string.
+pub fn contains(root: &Path, path: &Path) -> bool {
+    normalize(path).starts_with(root)
+}
+
 /// Lexical path normalization (no filesystem access; handles `..` and `.`).
 fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
@@ -252,7 +307,33 @@ fn normalize(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::sanitize_rel_path;
+    use super::{contains, is_self_write, note_self_write, sanitize_rel_path};
+    use std::path::Path;
+
+    #[test]
+    fn records_and_recognizes_our_own_writes() {
+        // Backs the watcher's echo suppression: a note Onyx just wrote is
+        // already indexed, so its FS event must not trigger a vault pass.
+        let ours = Path::new("/tmp/onyx-self-write-test/note.md");
+        assert!(!is_self_write(ours));
+        note_self_write(ours);
+        assert!(is_self_write(ours));
+        // Still true on a second event for the same write (create + modify).
+        assert!(is_self_write(ours));
+        // An unrelated path is untouched.
+        assert!(!is_self_write(Path::new("/tmp/onyx-self-write-test/other.md")));
+    }
+
+    #[test]
+    fn contains_rejects_paths_that_climb_out() {
+        let root = Path::new("/vault");
+        assert!(contains(root, Path::new("/vault/notes/a.md")));
+        assert!(contains(root, Path::new("/vault/notes/../a.md")));
+        assert!(!contains(root, Path::new("/vault/../etc/passwd")));
+        assert!(!contains(root, Path::new("/etc/passwd")));
+        // Component-wise, so a sibling with a shared prefix does not pass.
+        assert!(!contains(root, Path::new("/vault-other/a.md")));
+    }
 
     #[test]
     fn preserves_folders() {

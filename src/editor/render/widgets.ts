@@ -1,6 +1,7 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { renderMarkdown, renderInline } from "./markdown";
+import { escapeAttr as escAttr, escapeHtml as escHtml } from "./escape";
 import { getHost } from "./host";
 import { loadKatex, loadMermaid, mathCache, mermaidCache, enhanceRendered } from "./enhance";
 import { api, noteName, type BlockRef } from "../../lib/api";
@@ -521,18 +522,12 @@ export class BulletWidget extends WidgetType {
 
 // ---- Dataview ----
 
-function escAttr(s: string): string {
-  return s.replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-function escHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function cellHtml(v: unknown, header?: string, format?: BadgeFormat | null): string {
   if (v == null) return "";
   if (typeof v === "string") {
     const color = matchBadge(format, header, v);
-    if (color) return `<span class="onyx-dv-badge" style="--dv-badge:${color}">${escHtml(v)}</span>`;
+    if (color)
+      return `<span class="onyx-dv-badge" style="--dv-badge:${escAttr(color)}">${escHtml(v)}</span>`;
   }
   if (v instanceof DvLink) {
     const label = v.display ?? v.name;
@@ -773,7 +768,9 @@ export class PrimitiveWidget extends WidgetType {
     const prim = primitives[type];
     const pageName = this.currentPath ? noteName(this.currentPath) : "";
     if (!prim) {
-      el.innerHTML = `<div class="onyx-dv-error">Unknown primitive: ${type || "(none)"}</div>`;
+      el.innerHTML = `<div class="onyx-dv-error">Unknown primitive: ${escHtml(
+        type || "(none)"
+      )}</div>`;
       return el;
     }
     el.innerHTML =

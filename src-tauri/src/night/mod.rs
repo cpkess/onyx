@@ -327,17 +327,15 @@ pub fn get_morning_review(app: AppHandle) -> MorningReview {
 pub fn dismiss_suggestion(app: AppHandle, id: i64, never: bool) -> Result<(), String> {
     with_night(&app, |c| {
         if never {
-            if let Ok(sig) = c.query_row(
+            if let Ok(Some(sig)) = c.query_row(
                 "SELECT signature FROM suggestions WHERE id = ?1",
                 [id],
                 |r| r.get::<_, Option<String>>(0),
             ) {
-                if let Some(sig) = sig {
-                    c.execute(
-                        "INSERT INTO dismissals(signature, created_at) VALUES (?1, ?2)",
-                        rusqlite::params![sig, now_secs()],
-                    )?;
-                }
+                c.execute(
+                    "INSERT INTO dismissals(signature, created_at) VALUES (?1, ?2)",
+                    rusqlite::params![sig, now_secs()],
+                )?;
             }
         }
         c.execute(

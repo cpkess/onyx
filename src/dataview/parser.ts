@@ -130,17 +130,27 @@ const CLAUSE_KW = new Set(["FROM", "WHERE", "SORT", "GROUP", "FLATTEN", "LIMIT",
 
 // ---- Parser ----
 
+const EOF: Tok = { k: "eof" };
+
 class Parser {
   toks: Tok[];
   p = 0;
   constructor(toks: Tok[]) {
     this.toks = toks;
   }
+  /**
+   * The token at the cursor. Reads past the end return `eof` rather than
+   * `undefined`: a query is reparsed on every keystroke, so the parser is
+   * routinely handed a half-typed one (`LIST WHERE`, `TABLE a AS`) that
+   * consumes the trailing `eof` and then keeps looking.
+   */
   peek(): Tok {
-    return this.toks[this.p];
+    return this.toks[this.p] ?? EOF;
   }
   next(): Tok {
-    return this.toks[this.p++];
+    const t = this.peek();
+    this.p++;
+    return t;
   }
   isClauseKw(): boolean {
     const t = this.peek();

@@ -73,7 +73,7 @@ async fn run_inner(app: &AppHandle, force: bool) -> Result<(), String> {
     })
     .ok_or("Could not open assistant database")?;
 
-    let jobs = with_night(app, |c| queue::pending_jobs(c)).unwrap_or_default();
+    let jobs = with_night(app, queue::pending_jobs).unwrap_or_default();
     let total = jobs.len();
 
     let mut notes_processed = 0i64;
@@ -145,7 +145,19 @@ async fn process_job(app: &AppHandle, job: &Job) -> Result<JobResult, String> {
             for l in links {
                 let title = format!("Link “{}” → [[{}]]", note, l.name);
                 let sig = format!("link|{}|{}", job.payload, l.name);
-                if store_suggestion(app, "link", CONFIDENCE, &title, &l.reason, &l.name, &job.payload, &sig) {
+                let stored = store_suggestion(
+                    app,
+                    NewSuggestion {
+                        kind: "link",
+                        confidence: CONFIDENCE,
+                        title: &title,
+                        preview: &l.reason,
+                        body: &l.name,
+                        target: &job.payload,
+                        signature: &sig,
+                    },
+                );
+                if stored {
                     res.links += 1;
                 }
             }
@@ -153,7 +165,19 @@ async fn process_job(app: &AppHandle, job: &Job) -> Result<JobResult, String> {
         "SUMMARIZE" => {
             if let Some((title, preview, body)) = summarize(app, &job.payload).await {
                 let sig = format!("summary|{}", job.payload);
-                if store_suggestion(app, "summary", CONFIDENCE, &title, &preview, &body, &job.payload, &sig) {
+                let stored = store_suggestion(
+                    app,
+                    NewSuggestion {
+                        kind: "summary",
+                        confidence: CONFIDENCE,
+                        title: &title,
+                        preview: &preview,
+                        body: &body,
+                        target: &job.payload,
+                        signature: &sig,
+                    },
+                );
+                if stored {
                     res.summaries = 1;
                 }
             }
@@ -172,7 +196,18 @@ async fn process_job(app: &AppHandle, job: &Job) -> Result<JobResult, String> {
                 let title = doc.title.clone();
                 let sig = format!("synthesis|tag:{tag}");
                 let preview = format!("Synthesis of #{tag}");
-                store_suggestion(app, "synthesis", CONFIDENCE, &title, &preview, &doc.content, "", &sig);
+                store_suggestion(
+                    app,
+                    NewSuggestion {
+                        kind: "synthesis",
+                        confidence: CONFIDENCE,
+                        title: &title,
+                        preview: &preview,
+                        body: &doc.content,
+                        target: "",
+                        signature: &sig,
+                    },
+                );
             }
         }
         _ => {}
@@ -212,18 +247,31 @@ async fn summarize(app: &AppHandle, path: &str) -> Option<(String, String, Strin
     Some((format!("Summary: {note}"), preview, out))
 }
 
+/// One row's worth of suggestion, as `store_suggestion` writes it.
+struct NewSuggestion<'a> {
+    kind: &'a str,
+    confidence: f64,
+    title: &'a str,
+    preview: &'a str,
+    body: &'a str,
+    /// Note the suggestion applies to; empty for vault-wide ones.
+    target: &'a str,
+    /// Dedupe key — a signature the user dismissed is never re-suggested.
+    signature: &'a str,
+}
+
 /// Insert a suggestion unless its signature was previously dismissed. Returns
 /// true if stored.
-fn store_suggestion(
-    app: &AppHandle,
-    kind: &str,
-    confidence: f64,
-    title: &str,
-    preview: &str,
-    body: &str,
-    target: &str,
-    signature: &str,
-) -> bool {
+fn store_suggestion(app: &AppHandle, s: NewSuggestion<'_>) -> bool {
+    let NewSuggestion {
+        kind,
+        confidence,
+        title,
+        preview,
+        body,
+        target,
+        signature,
+    } = s;
     with_night(app, |c| {
         let dismissed: i64 = c.query_row(
             "SELECT COUNT(*) FROM dismissals WHERE signature = ?1",

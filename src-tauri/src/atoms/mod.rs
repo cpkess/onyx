@@ -355,7 +355,7 @@ fn spawn_synthesis(app: AppHandle, scope: SynthScope) {
             }
             SynthScope::Vault => extract::synthesize_vault(&app).await,
             SynthScope::Rebuild => {
-                let _ = with_atoms(&app, |c| storage::clear_all(c));
+                let _ = with_atoms(&app, storage::clear_all);
                 extract::synthesize_vault(&app).await
             }
         };
@@ -660,20 +660,16 @@ pub fn get_relations(app: AppHandle, atom_id: i64) -> Vec<RelationView> {
         let mut out = Vec::new();
         // Outgoing.
         let mut s1 = c.prepare("SELECT kind, to_id FROM atom_relations WHERE from_id=?1")?;
-        for row in s1.query_map([atom_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
-            if let Ok((kind, other)) = row {
-                if let Ok(atom) = fetch_atom(c, other) {
-                    out.push(RelationView { kind, direction: "out".into(), atom });
-                }
+        for (kind, other) in s1.query_map([atom_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
+            if let Ok(atom) = fetch_atom(c, other) {
+                out.push(RelationView { kind, direction: "out".into(), atom });
             }
         }
         // Incoming.
         let mut s2 = c.prepare("SELECT kind, from_id FROM atom_relations WHERE to_id=?1")?;
-        for row in s2.query_map([atom_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
-            if let Ok((kind, other)) = row {
-                if let Ok(atom) = fetch_atom(c, other) {
-                    out.push(RelationView { kind, direction: "in".into(), atom });
-                }
+        for (kind, other) in s2.query_map([atom_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
+            if let Ok(atom) = fetch_atom(c, other) {
+                out.push(RelationView { kind, direction: "in".into(), atom });
             }
         }
         Ok(out)
@@ -811,11 +807,9 @@ pub fn get_tensions(app: AppHandle) -> Tensions {
              ON a.signature = b.signature AND a.id < b.id AND a.source_path != b.source_path
              WHERE a.status='approved' AND b.status='approved'",
         )?;
-        for row in sig_stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
-            if let Ok((x, y)) = row {
-                if let (Ok(a), Ok(b)) = (fetch_atom(c, x), fetch_atom(c, y)) {
-                    duplicates.push(AtomPair { a, b, kind: "duplicate".into() });
-                }
+        for (x, y) in sig_stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.flatten() {
+            if let (Ok(a), Ok(b)) = (fetch_atom(c, x), fetch_atom(c, y)) {
+                duplicates.push(AtomPair { a, b, kind: "duplicate".into() });
             }
         }
         Ok(Tensions { contradictions, duplicates })

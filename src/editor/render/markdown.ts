@@ -1,6 +1,7 @@
 import MarkdownIt from "markdown-it";
 import type StateInline from "markdown-it/lib/rules_inline/state_inline.mjs";
 import DOMPurify from "dompurify";
+import { escapeAttr, escapeHtml } from "./escape";
 
 // Shared markdown renderer for widget inner content (callouts, embeds, tables),
 // hover previews, and the AI chat panel. Base markdown-it (tables, strikethrough,
@@ -11,16 +12,6 @@ const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 const WIKILINK_RE = /\[\[([^\]\n]+)\]\]/g;
 const DOLLAR = 0x24;
 const EQUALS = 0x3d;
-
-function escapeAttr(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 /** `==highlight==` → <mark class="tok-highlight">…</mark>. Skips code spans. */
 function markRule(state: StateInline, silent: boolean): boolean {

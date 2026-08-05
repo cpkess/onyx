@@ -68,8 +68,46 @@ describe("matchBadge", () => {
 });
 
 describe("badgeColorHex", () => {
-  it("resolves a named color, else returns the raw value", () => {
+  it("resolves a named color, else a literal hex value", () => {
     expect(badgeColorHex("green")).toBe(BADGE_COLORS.green);
     expect(badgeColorHex("#123456")).toBe("#123456");
+    expect(badgeColorHex("#abc")).toBe("#abc");
+    expect(badgeColorHex("#12345678")).toBe("#12345678");
+    expect(badgeColorHex("  #123456  ")).toBe("#123456");
+  });
+
+  // The result lands in a `style` attribute in `renderDvResult`, and rules come
+  // from JSON inside the note, so anything unrecognized must not pass through.
+  it("falls back to gray rather than emitting an arbitrary value", () => {
+    expect(badgeColorHex('red" onmouseover="alert(1)')).toBe(BADGE_COLORS.gray);
+    expect(badgeColorHex("url(javascript:alert(1))")).toBe(BADGE_COLORS.gray);
+    expect(badgeColorHex("rebeccapurple")).toBe(BADGE_COLORS.gray);
+    expect(badgeColorHex("#12")).toBe(BADGE_COLORS.gray);
+    expect(badgeColorHex("")).toBe(BADGE_COLORS.gray);
+  });
+});
+
+describe("parseBadgeFormat hardening", () => {
+  it("drops columns whose rules are not an array", () => {
+    // `matchBadge` calls `.find` on the rules; a bare number used to throw.
+    const parsed = parseBadgeFormat('%% onyx-badges: {"status": 5} %%');
+    expect(parsed).toEqual({});
+    expect(matchBadge(parsed, "status", "Done")).toBeNull();
+  });
+
+  it("drops malformed rules but keeps well-formed siblings", () => {
+    const parsed = parseBadgeFormat(
+      '%% onyx-badges: {"status": [{"value":"Done","color":"green"}, {"value":1}, null]} %%'
+    );
+    expect(parsed).toEqual({ status: [{ value: "Done", color: "green" }] });
+  });
+
+  it("treats a top-level array as no format at all", () => {
+    expect(parseBadgeFormat("%% onyx-badges: [1,2,3] %%")).toBeNull();
+  });
+
+  it("still returns null for absent or unparseable sentinels", () => {
+    expect(parseBadgeFormat("no sentinel here")).toBeNull();
+    expect(parseBadgeFormat("%% onyx-badges: {not json} %%")).toBeNull();
   });
 });

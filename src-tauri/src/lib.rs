@@ -53,6 +53,7 @@ pub fn run() {
             commands::get_note_names,
             commands::get_graph,
             commands::reindex,
+            commands::rebuild_index,
             commands::resolve_link,
             commands::get_tags,
             commands::get_notes_by_tag,
