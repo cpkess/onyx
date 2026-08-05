@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, noteName } from "../lib/api";
 import { useStore, type LeftTab } from "../state/store";
 import { FileTree } from "./FileTree";
+import { Button } from "./Button";
 
 // The left rail is the "navigate / find" hub: a small view switcher above the
 // content (Files · Bookmarks · Tags).
@@ -94,12 +95,12 @@ function BookmarksView() {
   return (
     <div className="px-2 py-2">
       {activeTab && (
-        <button
+        <Button
           onClick={() => toggleBookmark(activeTab)}
-          className="mb-2 w-full rounded-md bg-black/5 px-2 py-1 text-xs text-neutral-700 hover:bg-black/10 dark:bg-white/10 dark:text-neutral-200"
+          variant="secondary" size="sm" className="mb-2 w-full"
         >
           {bookmarks.includes(activeTab) ? "★ Remove current note" : "☆ Bookmark current note"}
-        </button>
+        </Button>
       )}
       {bookmarks.length === 0 && <Empty>No bookmarks yet.</Empty>}
       {bookmarks.map((p) => (

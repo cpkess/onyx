@@ -8,6 +8,7 @@ import type { Category } from "../settings";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { currentVersion, checkForUpdate, installUpdate } from "../lib/updater";
 import { NightTab } from "../features/night/NightTab";
+import { Button } from "./Button";
 
 type Tab = "appearance" | "editor" | "files" | "daily" | "hotkeys" | "ai" | "night" | "atoms" | "about";
 
@@ -405,10 +406,10 @@ function About() {
       </Row>
       <Row>
         {update ? (
-          <button
+          <Button
             onClick={install}
             disabled={busy}
-            className="rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+            variant="primary"
           >
             {busy
               ? progress === null
@@ -417,15 +418,15 @@ function About() {
                   ? "Installing…"
                   : `Downloading ${Math.round(progress * 100)}%`
               : `Install ${update.version} & restart`}
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             onClick={check}
             disabled={busy}
-            className="rounded-md bg-black/5 px-3 py-1.5 text-sm text-neutral-700 hover:bg-black/10 disabled:opacity-40 dark:bg-white/10 dark:text-neutral-200"
+            variant="secondary"
           >
             {busy ? "Checking…" : "Check for updates"}
-          </button>
+          </Button>
         )}
         {status && <p className="mt-2 text-xs text-neutral-500">{status}</p>}
       </Row>
@@ -734,12 +735,12 @@ function AtomsSettingsTab() {
       <Row>
         <label className={label}>Rebuild knowledge base</label>
         <div className="flex items-center gap-2">
-          <button
+          <Button
             onClick={rebuild}
-            className="rounded-md bg-black/5 px-3 py-1.5 text-sm text-neutral-700 hover:bg-black/10 dark:bg-white/10 dark:text-neutral-200"
+            variant="secondary"
           >
             Rebuild atoms…
-          </button>
+          </Button>
           {rebuilt && (
             <span className="text-xs text-green-600 dark:text-green-400">
               Started — watch progress in the ⚛ tab.
@@ -898,13 +899,13 @@ function AiSettings() {
             />
           </div>
         )}
-        <button
+        <Button
           onClick={indexVault}
           disabled={indexing || !config.embed_model}
-          className="rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+          variant="primary"
         >
           {indexing ? "Indexing…" : "Index vault"}
-        </button>
+        </Button>
       </div>
       <div className="flex items-center justify-end gap-2">
         {saved && <span className="text-xs text-green-600 dark:text-green-400">Saved</span>}

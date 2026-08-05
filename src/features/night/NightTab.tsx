@@ -6,6 +6,7 @@ import {
   type ProcessingStatus,
 } from "../../lib/api";
 import { useStore } from "../../state/store";
+import { Button } from "../../components/Button";
 
 type Sub = "today" | "review" | "processing";
 
@@ -69,12 +70,12 @@ function Today({ onReview }: { onReview: () => void }) {
         <li>✓ Found {review.links_found} relationship(s)</li>
         <li>✓ Created {review.summaries_created} summary/-ies</li>
       </ul>
-      <button
+      <Button
         onClick={onReview}
-        className="w-full rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        variant="primary" className="w-full"
       >
         Review {review.pending_suggestions} suggestion(s)
-      </button>
+      </Button>
     </div>
   );
 }
@@ -137,20 +138,20 @@ function Review() {
             </p>
           )}
           <div className="mt-2 flex gap-1.5">
-            <button
+            <Button
               onClick={() => accept(s)}
               disabled={busy === s.id}
-              className="rounded bg-[var(--onyx-accent)] px-2 py-0.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
+              variant="primary" size="xs"
             >
               Apply
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => dismiss(s, false)}
               disabled={busy === s.id}
-              className="rounded bg-black/5 px-2 py-0.5 text-xs text-neutral-600 hover:bg-black/10 disabled:opacity-40 dark:bg-white/10 dark:text-neutral-300"
+              variant="secondary" size="xs"
             >
               Dismiss
-            </button>
+            </Button>
             <button
               onClick={() => dismiss(s, true)}
               disabled={busy === s.id}
@@ -201,12 +202,12 @@ function Processing() {
             Pause
           </button>
         ) : (
-          <button
+          <Button
             onClick={run}
-            className="rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            variant="primary" size="sm"
           >
             Run overnight processing now
-          </button>
+          </Button>
         )}
       </div>
     </div>

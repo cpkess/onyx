@@ -12,6 +12,7 @@ import {
   type BadgeFormat,
 } from "../dataview/badges";
 import { insertText } from "../editor/activeEditor";
+import { Button } from "./Button";
 
 const TYPES: DvType[] = ["TABLE", "LIST", "TASK", "CALENDAR"];
 const OPS = ["=", "!=", "<", ">", "<=", ">=", "contains"];
@@ -292,12 +293,12 @@ export function DataviewBuilder() {
           >
             Cancel
           </button>
-          <button
+          <Button
             onClick={insert}
-            className="rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            variant="primary"
           >
             Insert
-          </button>
+          </Button>
         </div>
       </div>
     </div>

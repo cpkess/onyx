@@ -19,6 +19,7 @@ import { ImportDropZone } from "./components/ImportDropZone";
 import { runHotkey } from "./commands/registry";
 import { invalidatePages } from "./dataview/pages";
 import { invalidateBlockRefs } from "./dataview/blockrefs";
+import { Button } from "./components/Button";
 
 function Toolbar() {
   const vault = useStore((s) => s.vault);
@@ -66,13 +67,13 @@ function ToolbarButton({
   children: string;
 }) {
   return (
-    <button
+    <Button
       onClick={onClick}
       title={hint ? `${children} (${hint})` : children}
-      className="onyx-hoverable rounded-md px-2 py-1 text-sm text-[color:var(--onyx-muted)]"
+      variant="ghost"
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -88,12 +89,12 @@ function Welcome() {
           An AI-augmented, local-first knowledge base.
         </p>
       </div>
-      <button
+      <Button
         onClick={chooseVault}
-        className="rounded-lg bg-[var(--onyx-accent)] px-5 py-2.5 font-medium text-white hover:opacity-90"
+        variant="primary" size="lg"
       >
         Open a vault folder…
-      </button>
+      </Button>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
 import { useStore } from "../../state/store";
 
 import { KIND_LABEL, ATOM_KINDS as KINDS } from "./kinds";
+import { Button } from "../../components/Button";
 
 type Sub = "explore" | "review";
 
@@ -75,20 +76,20 @@ export function AtomsTab() {
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-black/10 px-2 py-2 dark:border-white/10">
         <div className="mb-1.5 flex gap-1.5">
-          <button
+          <Button
             onClick={() => activeTab && synth(() => api.atomsSynthesizeNote(activeTab))}
             disabled={!activeTab || busy}
-            className="rounded-md bg-[var(--onyx-accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
+            variant="primary" size="sm"
           >
             Synthesize note
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => synth(() => api.atomsSynthesizeVault())}
             disabled={busy}
-            className="rounded-md bg-black/5 px-2 py-1 text-xs text-neutral-700 hover:bg-black/10 disabled:opacity-40 dark:bg-white/10 dark:text-neutral-200"
+            variant="secondary" size="sm"
           >
             Synthesize vault
-          </button>
+          </Button>
         </div>
         <div className="onyx-meta">
           {busy
@@ -194,19 +195,19 @@ function Review({ onChange }: { onChange: () => void }) {
 
   return (
     <div className="px-2 py-2">
-      <button
+      <Button
         onClick={approveAll}
-        className="mb-2 w-full rounded-md bg-[var(--onyx-accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90"
+        variant="primary" size="sm" className="mb-2 w-full"
       >
         Approve all {pendingCount}
-      </button>
+      </Button>
       {selected.size >= 2 && (
-        <button
+        <Button
           onClick={mergeSelected}
-          className="mb-2 w-full rounded-md bg-black/5 px-2 py-1 text-xs text-neutral-700 hover:bg-black/10 dark:bg-white/10 dark:text-neutral-200"
+          variant="secondary" size="sm" className="mb-2 w-full"
         >
           Merge {selected.size} selected atoms
-        </button>
+        </Button>
       )}
       {groups.map((g) => (
         <div key={g.source_path} className="mb-3">
@@ -557,12 +558,12 @@ function Tensions() {
             <div key={i} className="mb-1.5 rounded-md border border-black/10 p-2 dark:border-white/10">
               <AtomLine atom={p.a} onOpen={() => openNote(p.a.source_path)} />
               <AtomLine atom={p.b} onOpen={() => openNote(p.b.source_path)} />
-              <button
+              <Button
                 onClick={() => merge(p)}
-                className="mt-1 rounded bg-[var(--onyx-accent)] px-2 py-0.5 text-xs font-medium text-white hover:opacity-90"
+                variant="primary" size="xs" className="mt-1"
               >
                 Merge
-              </button>
+              </Button>
             </div>
           ))}
         </div>

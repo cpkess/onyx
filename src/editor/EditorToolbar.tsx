@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "../components/Button";
 import { useStore } from "../state/store";
 import {
   wrapSelection,
@@ -8,8 +9,6 @@ import {
   insertHcmBlock,
 } from "./activeEditor";
 
-const BTN =
-  "rounded px-1.5 py-0.5 text-xs text-neutral-500 onyx-hoverable";
 const DIV = "mx-1 h-4 w-px shrink-0 bg-black/10 dark:bg-white/10";
 
 /** A small button that acts on the editor without stealing its focus. */
@@ -25,14 +24,16 @@ function Tool({
   className?: string;
 }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="xs"
       title={title}
       onMouseDown={(e) => e.preventDefault()} // keep editor focus
       onClick={onRun}
-      className={`${BTN} ${className}`}
+      className={className}
     >
       {label}
-    </button>
+    </Button>
   );
 }
 

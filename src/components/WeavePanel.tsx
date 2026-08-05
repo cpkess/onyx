@@ -4,6 +4,7 @@ import { getActiveEditor } from "../editor/activeEditor";
 import { api } from "../lib/api";
 import { analyze, applyWeave, type Weave } from "../streamweaver";
 import { invalidatePages } from "../dataview/pages";
+import { Button } from "./Button";
 
 const KIND_LABEL: Record<Weave["kind"], string> = {
   link: "Link",
@@ -82,12 +83,12 @@ export function WeavePanel() {
 
       {weaves.length > 0 && (
         <div className="px-2 pb-2">
-          <button
+          <Button
             onClick={weaveAll}
-            className="w-full rounded-md bg-[var(--onyx-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            variant="primary" className="w-full"
           >
             Weave All ({weaves.length})
-          </button>
+          </Button>
         </div>
       )}
 

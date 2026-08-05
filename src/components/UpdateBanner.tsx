@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { checkForUpdate, installUpdate } from "../lib/updater";
+import { Button } from "./Button";
 
 /** On launch, quietly checks GitHub for a newer Onyx and offers to install it. */
 export function UpdateBanner() {
@@ -51,12 +52,12 @@ export function UpdateBanner() {
         </div>
       ) : (
         <div className="flex gap-2">
-          <button
+          <Button
             onClick={run}
-            className="rounded-md bg-[var(--onyx-accent)] px-3 py-1 text-xs font-medium text-white hover:opacity-90"
+            variant="primary" size="sm"
           >
             Install &amp; restart
-          </button>
+          </Button>
           <button
             onClick={() => setDismissed(true)}
             className="rounded-md px-3 py-1 text-xs text-neutral-500 onyx-hoverable"
