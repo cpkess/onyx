@@ -284,7 +284,7 @@ pub async fn post_synthesis(app: &AppHandle) {
         for batch in to_embed.chunks(32) {
             let inputs: Vec<String> = batch.iter().map(|(_, t)| t.clone()).collect();
             if let Ok(vecs) = ai::embed(&cfg, inputs).await {
-                for ((id, _), v) in batch.iter().zip(vecs.into_iter()) {
+                for ((id, _), v) in batch.iter().zip(vecs) {
                     let _ = with_atoms(app, |c| storage::upsert_atom_vec(c, *id, &v));
                 }
             }

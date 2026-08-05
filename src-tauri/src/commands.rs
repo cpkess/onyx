@@ -792,7 +792,7 @@ pub async fn ai_index_vault(
                 return Err(e);
             }
         };
-        for ((p, idx, t), v) in batch.iter().zip(vecs.into_iter()) {
+        for ((p, idx, t), v) in batch.iter().zip(vecs) {
             embedded.push((p.clone(), *idx, t.clone(), v));
         }
         done += batch.len();
@@ -1465,7 +1465,7 @@ pub async fn ai_index_note(
             .map(|(_, t)| format!("{}\n\n{}", index::note_name(&path), t))
             .collect();
         let embedded = ai::embed(&cfg, inputs).await?;
-        for ((idx, t), v) in chunks.into_iter().zip(embedded.into_iter()) {
+        for ((idx, t), v) in chunks.into_iter().zip(embedded) {
             vecs.push((idx, t, v));
         }
     }
